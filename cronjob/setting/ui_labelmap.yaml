@@ -1,0 +1,15 @@
+labels:
+  0: Person
+  1: Vehicle
+  2: Pet
+  3: Animal
+  4: Package
+  5: Face
+  6: Car
+  7: Bus
+  8: Truck
+  9: Bike
+  10: Motorcycle
+  11: Van
+  12: Suv
+  13: Unclassified_Vehicle

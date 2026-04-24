@@ -1,0 +1,89 @@
+
+# CVAT Controller - Import & Export Workflows
+# This CronJob runs both import and export workflows in a single execution
+
+# Image Configuration (使用 Python base image)
+image:
+  repository: python
+  tag: "3.12-slim"
+  pullPolicy: IfNotPresent
+
+
+# CVAT Connection (cvat namespace)
+cvat:
+  host: "http://cvat-backend-service.cvat.svc.cluster.local:8080"
+  
+  auth:
+    existingSecret: "" 
+    username: "admin"
+    password: "admin" 
+
+
+# S3 Storage (SeaweedFS in cvat namespace)
+s3:
+  endpointUrl: "http://seaweed-s3-service.cvat.svc.cluster.local:80"
+  region: "us-east-1"
+  bucketName: "cvat"
+  auth:
+    existingSecret: "seaweedfs-s3-secret"
+    existingSecretAccessKeyIdKey: "accessKey"
+    existingSecretSecretAccessKeyKey: "secretKey"
+
+
+# Global Controller Configuration
+config:
+  baseDir: "/app/data"
+  yamlPath: "/app/setting/ui_labelmap.yaml"
+
+
+# CronJob Configuration
+import:
+  enabled: true
+  schedule: "0 22 * * *"  # Daily at 22:00 (10 PM)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  restartPolicy: OnFailure
+  backoffLimit: 2
+  activeDeadlineSeconds: 7200  # 2 hours timeout
+  
+  # Import Workflow Configuration
+  config:
+    cloudStorageName: "Seaweedfs_S3"
+    maxUpload: 20        # Maximum number of uploads per run
+    maxImport: 20        # Maximum number of imports per run
+    dryRun: false        # Set to true for testing without actual changes
+
+
+# Export Workflow Configuration
+export:
+  config:
+    targetStage: "acceptance"    # Stage to export from
+    targetState: "completed"     # State to filter tasks
+  
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2"
+      memory: "2Gi"
+  
+  securityContext:
+    runAsNonRoot: false
+    runAsUser: 0
+    runAsGroup: 0
+  
+  nodeSelector:
+    kubernetes.io/hostname: training-machine
+  
+  tolerations: []
+  affinity: {}
+
+
+# Source Code Volume (HostPath)
+codeVolume:
+  enabled: true
+  hostPath: /mnt/ssd1/ai-label/cronjob
+  mountPath: /app
+  readOnly: false

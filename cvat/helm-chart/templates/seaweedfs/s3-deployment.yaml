@@ -1,0 +1,47 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.s3Gateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-seaweed-s3
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: s3
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.seaweedfs.s3Gateway.replicas }}
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: s3
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: s3
+        {{- include "cvat.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: s3
+          image: {{ .Values.seaweedfs.image }}
+          imagePullPolicy: {{ .Values.seaweedfs.imagePullPolicy }}
+          args:
+            - "s3"
+            - "-filer={{ .Release.Name }}-seaweed-filer:{{ .Values.seaweedfs.filer.config.port }}"
+            - "-port={{ .Values.seaweedfs.s3Gateway.config.port }}"
+            - "-ip.bind={{ .Values.seaweedfs.s3Gateway.config.ipBind }}"
+            - "-metricsPort={{ .Values.seaweedfs.s3Gateway.config.metricsPort }}"
+            - "-allowEmptyFolder={{ .Values.seaweedfs.s3Gateway.config.allowEmptyFolder }}"
+            - "-allowDeleteBucketNotEmpty={{ .Values.seaweedfs.s3Gateway.config.allowDeleteBucketNotEmpty }}"
+          {{- if .Values.seaweedfs.s3Gateway.env }}
+          env:
+            {{- toYaml .Values.seaweedfs.s3Gateway.env | nindent 12 }}
+          {{- end }}
+          ports:
+            - containerPort: {{ .Values.seaweedfs.s3Gateway.config.port }}
+              name: s3-http
+            - containerPort: {{ .Values.seaweedfs.s3Gateway.config.metricsPort }}
+              name: metrics
+          resources:
+            {{- toYaml .Values.seaweedfs.s3Gateway.resources | nindent 12 }}
+{{- end }}

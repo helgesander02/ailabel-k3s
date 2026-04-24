@@ -1,0 +1,23 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.filer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-seaweed-filer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: filer
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.seaweedfs.filer.service.type }}
+  ports:
+    - port: {{ .Values.seaweedfs.filer.service.ports.http }}
+      targetPort: {{ .Values.seaweedfs.filer.service.ports.http }}
+      name: filer-http
+    - port: {{ .Values.seaweedfs.filer.service.ports.grpc }}
+      targetPort: {{ .Values.seaweedfs.filer.service.ports.grpc }}
+      name: filer-grpc
+  selector:
+    app: seaweedfs
+    component: filer
+{{- end }}

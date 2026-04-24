@@ -1,0 +1,62 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.filer.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-seaweed-filer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: filer
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-seaweed-filer
+  replicas: {{ .Values.seaweedfs.filer.replicas }}
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: filer
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: filer
+        {{- include "cvat.labels" . | nindent 8 }}
+    spec:
+      {{- if .Values.seaweedfs.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.seaweedfs.nodeSelector | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: filer
+          image: {{ .Values.seaweedfs.image }}
+          imagePullPolicy: {{ .Values.seaweedfs.imagePullPolicy }}
+          args:
+            - "filer"
+            - "-master={{ .Release.Name }}-seaweed-master:{{ .Values.seaweedfs.master.config.port }}"
+            - "-defaultStoreDir={{ .Values.seaweedfs.filer.config.defaultStoreDir }}"
+            - "-encryptVolumeData={{ .Values.seaweedfs.filer.config.encryptVolumeData }}"
+            - "-maxMB={{ .Values.seaweedfs.filer.config.maxMB }}"
+          ports:
+            - containerPort: {{ .Values.seaweedfs.filer.config.port }}
+              name: filer-http
+            - containerPort: {{ add .Values.seaweedfs.filer.config.port 10000 }}
+              name: filer-grpc
+          volumeMounts:
+            - name: filer-metadata
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.seaweedfs.filer.resources | nindent 12 }}
+          {{- if .Values.seaweedfs.filer.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.seaweedfs.filer.livenessProbe.httpGet.path }}
+              port: {{ .Values.seaweedfs.filer.livenessProbe.httpGet.port }}
+            initialDelaySeconds: {{ .Values.seaweedfs.filer.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.seaweedfs.filer.livenessProbe.periodSeconds }}
+          {{- end }}
+      volumes:
+        - name: filer-metadata
+          hostPath:
+            path: {{ .Values.seaweedfs.filer.storage.hostPath }}
+            type: DirectoryOrCreate
+{{- end }}

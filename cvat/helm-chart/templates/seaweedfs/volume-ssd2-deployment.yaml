@@ -1,0 +1,62 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.volume.ssd2.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-{{ .Values.seaweedfs.volume.ssd2.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: volume
+    disk: ssd2
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: volume
+      disk: ssd2
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: volume
+        disk: ssd2
+        {{- with .Values.seaweedfs.volume.ssd2.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- include "cvat.labels" . | nindent 8 }}
+    spec:
+      {{- if .Values.seaweedfs.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.seaweedfs.nodeSelector | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: volume
+          image: {{ .Values.seaweedfs.image }}
+          imagePullPolicy: {{ .Values.seaweedfs.imagePullPolicy }}
+          args:
+            - "volume"
+            - "-mserver={{ .Release.Name }}-seaweed-master:{{ .Values.seaweedfs.master.config.port }}"
+            - "-port={{ .Values.seaweedfs.volume.ssd2.config.port }}"
+            - "-dir=/data"
+            - "-rack={{ .Values.seaweedfs.volume.ssd2.config.rack }}"
+            - "-max={{ .Values.seaweedfs.volume.ssd2.config.max }}"
+            - "-compactionMBps={{ .Values.seaweedfs.volume.ssd2.config.compactionMBps }}"
+            - "-fileSizeLimitMB={{ .Values.seaweedfs.volume.ssd2.config.fileSizeLimitMB }}"
+            - "-dataCenter={{ .Values.seaweedfs.volume.ssd2.config.dataCenter }}"
+            - "-readBufferSizeMB={{ .Values.seaweedfs.volume.ssd2.config.readBufferSizeMB }}"
+          ports:
+            - containerPort: {{ .Values.seaweedfs.volume.ssd2.config.port }}
+              name: volume-http
+          volumeMounts:
+            - name: ssd2-path
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.seaweedfs.volume.ssd2.resources | nindent 12 }}
+      volumes:
+        - name: ssd2-path
+          hostPath:
+            path: {{ .Values.seaweedfs.volume.ssd2.storage.hostPath }}
+            type: DirectoryOrCreate
+{{- end }}

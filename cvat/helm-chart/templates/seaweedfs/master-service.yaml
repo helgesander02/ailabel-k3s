@@ -1,0 +1,23 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.master.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-seaweed-master
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: master
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.seaweedfs.master.service.type }}
+  ports:
+    - port: {{ .Values.seaweedfs.master.service.ports.http }}
+      targetPort: {{ .Values.seaweedfs.master.service.ports.http }}
+      name: master-http
+    - port: {{ .Values.seaweedfs.master.service.ports.grpc }}
+      targetPort: {{ .Values.seaweedfs.master.service.ports.grpc }}
+      name: master-grpc
+  selector:
+    app: seaweedfs
+    component: master
+{{- end }}

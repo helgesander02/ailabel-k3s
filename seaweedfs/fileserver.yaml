@@ -1,0 +1,341 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: seaweedfs
+
+---
+### 1. SeaweedFS Master
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweed-master
+  namespace: seaweedfs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: master
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: master
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: training-machine
+      containers:
+        - name: master
+          image: chrislusf/seaweedfs:latest
+          args:
+            - "master"
+            - "-port=9333"
+            - "-mdir=/data"
+            - "-ip.bind=0.0.0.0"
+            - "-volumeSizeLimitMB=30000"
+            - "-defaultReplication=001"
+          ports:
+            - containerPort: 9333
+              name: master-http
+            - containerPort: 19333
+              name: master-grpc
+          volumeMounts:
+            - name: master-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "500m"       
+              memory: "512Mi"   
+            limits:
+              cpu: "1"          
+              memory: "1Gi"     
+          livenessProbe:
+            httpGet:
+              path: /cluster/status
+              port: 9333
+            initialDelaySeconds: 30
+            periodSeconds: 15
+      volumes:
+        - name: master-data
+          hostPath:
+            path: /mnt/ssd1/ai-label/seaweedfs/seaweed_data/master
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweed-master
+  namespace: seaweedfs
+spec:
+  ports:
+    - port: 9333
+      targetPort: 9333
+      name: master-http
+    - port: 19333
+      targetPort: 19333
+      name: master-grpc
+  selector:
+    app: seaweedfs
+    component: master
+
+---
+### 2. SeaweedFS Filer
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweed-filer
+  namespace: seaweedfs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: filer
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: filer
+    spec:
+      containers:
+        - name: filer
+          image: chrislusf/seaweedfs:latest
+          args:
+            - "filer"
+            - "-master=seaweed-master:9333"
+            - "-defaultStoreDir=/data"
+            - "-encryptVolumeData=false"
+            - "-maxMB=64"
+          ports:
+            - containerPort: 8888
+              name: filer-http
+            - containerPort: 18888
+              name: filer-grpc
+          volumeMounts:
+            - name: filer-metadata
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "1"         
+              memory: "1Gi"     
+            limits:
+              cpu: "2"          
+              memory: "2Gi"     
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8888
+            initialDelaySeconds: 30
+      volumes:
+        - name: filer-metadata
+          hostPath:
+            path: /mnt/ssd1/ai-label/seaweedfs/seaweed_data/filer
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweed-filer
+  namespace: seaweedfs
+spec:
+  ports:
+    - port: 8888
+      targetPort: 8888
+      name: filer-http
+    - port: 18888 
+      targetPort: 18888
+      name: filer-grpc
+  selector:
+    app: seaweedfs
+    component: filer
+
+---
+### 3. Volume Server - SSD 1
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweed-vol-ssd1
+  namespace: seaweedfs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: volume
+      disk: ssd1
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: volume
+        disk: ssd1
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: training-machine
+      containers:
+        - name: volume
+          image: chrislusf/seaweedfs:latest
+          args:
+            - "volume"
+            - "-master=seaweed-master:9333"
+            - "-port=8081"
+            - "-dir=/data"
+            - "-rack=rack1"
+            - "-max=100"
+            - "-compactionMBps=200"
+            - "-fileSizeLimitMB=256"
+            - "-dataCenter=dc1"
+            - "-readBufferSizeMB=16"
+          ports:
+            - containerPort: 8081
+              name: volume-http
+          volumeMounts:
+            - name: ssd1-path
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "1"           
+              memory: "2Gi"      
+            limits:
+              cpu: "3"           
+              memory: "4Gi"   
+      volumes:
+        - name: ssd1-path
+          hostPath:
+            path: /mnt/ssd1/seaweedfs
+
+---
+### 4. Volume Server - SSD 2
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweed-vol-ssd2
+  namespace: seaweedfs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: volume
+      disk: ssd2
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: volume
+        disk: ssd2
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: training-machine
+      containers:
+        - name: volume
+          image: chrislusf/seaweedfs:latest
+          args:
+            - "volume"
+            - "-master=seaweed-master:9333"
+            - "-port=8082"
+            - "-dir=/data"
+            - "-rack=rack1"
+            - "-max=100"
+            - "-compactionMBps=200"
+            - "-fileSizeLimitMB=256"
+            - "-dataCenter=dc1"
+            - "-readBufferSizeMB=16"
+          ports:
+            - containerPort: 8082
+              name: volume-http
+          volumeMounts:
+            - name: ssd2-path
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "1"          
+              memory: "2Gi"     
+            limits:
+              cpu: "3"       
+              memory: "4Gi"    
+      volumes:
+        - name: ssd2-path
+          hostPath:
+            path: /mnt/ssd2/seaweedfs
+
+---
+### 5. S3 API Gateway
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweed-s3
+  namespace: seaweedfs
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: s3
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: s3
+    spec:
+      containers:
+        - name: s3
+          image: chrislusf/seaweedfs:latest
+          args:
+            - "s3"
+            - "-filer=seaweed-filer:8888"
+            - "-port=8333"
+            - "-ip.bind=0.0.0.0"
+            - "-metricsPort=9327"
+            - "-allowEmptyFolder=false"
+            - "-allowDeleteBucketNotEmpty=false"
+          ports:
+            - containerPort: 8333
+              name: s3-http
+            - containerPort: 9327
+              name: metrics
+          resources:
+            requests:
+              cpu: "500m"        
+              memory: "1Gi"      
+            limits:
+              cpu: "2"           
+              memory: "2Gi"     
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweed-s3-service
+  namespace: seaweedfs
+spec:
+  ports:
+    - port: 80
+      targetPort: 8333
+      name: s3-http
+  selector:
+    app: seaweedfs
+    component: s3
+
+---
+### 6. Traefik Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: seaweed-ingress
+  namespace: seaweedfs
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: s3.seaweedfs.local 
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: seaweed-s3-service
+            port:
+              number: 80

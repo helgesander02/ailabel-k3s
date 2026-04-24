@@ -1,0 +1,94 @@
+{{- if .Values.import.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "cvat-controller.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cvat-controller.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.import.schedule | quote }}
+  concurrencyPolicy: {{ .Values.import.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.import.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.import.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.import.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.import.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "cvat-controller.labels" . | nindent 12 }}
+        spec:
+          restartPolicy: {{ .Values.import.restartPolicy }}
+          
+          {{- if .Values.import.securityContext }}
+          securityContext:
+            {{- toYaml .Values.import.securityContext | nindent 12 }}
+          {{- end }}
+          
+          containers:
+          - name: cvat-controller
+            image: {{ include "cvat-controller.image" . }}
+            imagePullPolicy: {{ .Values.image.pullPolicy }}
+            
+            command:
+              - /bin/bash
+              - -c
+              - |
+                set -e
+                echo "==> Installing dependencies..."
+                cd /app
+                
+                pip install --no-cache-dir uv
+                
+                if [ -f "pyproject.toml" ]; then
+                  echo "==> Installing from pyproject.toml..."
+                  uv pip install --system -r pyproject.toml
+                fi
+                
+                echo "==> Starting controller..."
+                python controller.py \
+                  --cloud-storage={{ .Values.import.config.cloudStorageName }} \
+                  --max-upload={{ .Values.import.config.maxUpload }} \
+                  --max-import={{ .Values.import.config.maxImport }} \
+                  --target-stage={{ .Values.export.config.targetStage }} \
+                  --target-state={{ .Values.export.config.targetState }} \
+                  --base-dir={{ .Values.config.baseDir }} \
+                  --yaml-path={{ .Values.config.yamlPath }} \
+                  {{- if .Values.import.config.dryRun }}
+                  --dry-run
+                  {{- end }}
+            
+            env:
+              {{- include "cvat-controller.env" . | nindent 14 }}
+            
+            volumeMounts:
+              - name: code
+                mountPath: {{ .Values.codeVolume.mountPath }}
+                readOnly: {{ .Values.codeVolume.readOnly }}
+            
+            resources:
+              {{- toYaml .Values.import.resources | nindent 14 }}
+          
+          volumes:
+            - name: code
+              hostPath:
+                path: {{ .Values.codeVolume.hostPath }}
+                type: Directory
+          
+          {{- with .Values.import.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          
+          {{- with .Values.import.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          
+          {{- with .Values.import.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

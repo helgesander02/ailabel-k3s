@@ -1,0 +1,52 @@
+# Patterns to ignore when packaging Helm chart
+
+# Documentation (keep README.md for chart repository)
+DEPLOYMENT_GUIDE.md
+values-example.yaml
+
+# Version control
+.git/
+.gitignore
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+tmp/
+temp/
+
+# Test files
+test/
+tests/
+*_test.yaml
+test-*.yaml
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+Jenkinsfile
+
+# Development files
+.env
+.env.*
+*.log
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Archives
+*.tar.gz
+*.zip
+*.tgz

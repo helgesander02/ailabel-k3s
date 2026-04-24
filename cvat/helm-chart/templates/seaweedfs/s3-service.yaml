@@ -1,0 +1,20 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.s3Gateway.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.seaweedfs.s3Gateway.service.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: s3
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.seaweedfs.s3Gateway.service.type }}
+  ports:
+    - port: {{ .Values.seaweedfs.s3Gateway.service.port }}
+      targetPort: {{ .Values.seaweedfs.s3Gateway.service.targetPort }}
+      name: s3-http
+  selector:
+    app: seaweedfs
+    component: s3
+{{- end }}

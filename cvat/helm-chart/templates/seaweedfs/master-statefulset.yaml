@@ -1,0 +1,63 @@
+{{- if and .Values.seaweedfs.enabled .Values.seaweedfs.master.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-seaweed-master
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: seaweedfs
+    component: master
+    {{- include "cvat.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-seaweed-master
+  replicas: {{ .Values.seaweedfs.master.replicas }}
+  selector:
+    matchLabels:
+      app: seaweedfs
+      component: master
+  template:
+    metadata:
+      labels:
+        app: seaweedfs
+        component: master
+        {{- include "cvat.labels" . | nindent 8 }}
+    spec:
+      {{- if .Values.seaweedfs.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.seaweedfs.nodeSelector | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: master
+          image: {{ .Values.seaweedfs.image }}
+          imagePullPolicy: {{ .Values.seaweedfs.imagePullPolicy }}
+          args:
+            - "master"
+            - "-port={{ .Values.seaweedfs.master.config.port }}"
+            - "-mdir=/data"
+            - "-ip.bind={{ .Values.seaweedfs.master.config.ipBind }}"
+            - "-volumeSizeLimitMB={{ .Values.seaweedfs.master.config.volumeSizeLimitMB }}"
+            - "-defaultReplication={{ .Values.seaweedfs.master.config.defaultReplication }}"
+          ports:
+            - containerPort: {{ .Values.seaweedfs.master.config.port }}
+              name: master-http
+            - containerPort: {{ add .Values.seaweedfs.master.config.port 10000 }}
+              name: master-grpc
+          volumeMounts:
+            - name: master-data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.seaweedfs.master.resources | nindent 12 }}
+          {{- if .Values.seaweedfs.master.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.seaweedfs.master.livenessProbe.httpGet.path }}
+              port: {{ .Values.seaweedfs.master.livenessProbe.httpGet.port }}
+            initialDelaySeconds: {{ .Values.seaweedfs.master.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.seaweedfs.master.livenessProbe.periodSeconds }}
+          {{- end }}
+      volumes:
+        - name: master-data
+          hostPath:
+            path: {{ .Values.seaweedfs.master.storage.hostPath }}
+            type: DirectoryOrCreate
+{{- end }}
